@@ -99,11 +99,19 @@ jobs:
 
           CHANGES="${{ steps.commit.outputs.changes_made }}"
 
+          # A patch change pushed by hand keeps the HA version, so also
+          # move the release when its tag no longer matches the component.
+          STALE=false
+          if git fetch -q --depth=1 origin "refs/tags/$VERSION:refs/tags/$VERSION" 2>/dev/null &&
+            ! git diff --quiet "$VERSION" HEAD -- custom_components hacs.json; then
+            STALE=true
+          fi
+
           if gh release view "$VERSION" &>/dev/null; then
-            if [ "$CHANGES" = "true" ]; then
+            if [ "$CHANGES" = "true" ] || [ "$STALE" = "true" ]; then
               gh release delete "$VERSION" --yes
             else
-              echo "Release $VERSION already exists; skipping."
+              echo "Release $VERSION already exists and matches; skipping."
               exit 0
             fi
           fi
